@@ -1,0 +1,13 @@
+/dist/
+/dist-*/
+/bin/
+/origin-ip-finder
+/origin-ip-finder.exe
+*.test
+*.out
+coverage.*
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
