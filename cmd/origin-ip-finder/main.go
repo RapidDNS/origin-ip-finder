@@ -96,6 +96,8 @@ func scanCommand(ctx context.Context, args []string, stdin io.Reader, stdout, st
 	jsonFile := fs.String("json", "", "also write the full JSON report")
 	csvFile := fs.String("csv", "", "also write CSV rows for all probes")
 	format := fs.String("format", "table", "stdout format: table, json, jsonl, csv")
+	logFile := fs.String("log", "", "JSONL event journal (default: unique file in logs/; none disables)")
+	color := fs.String("color", "auto", "progress colors: auto, always, never; NO_COLOR disables")
 	workers := fs.Int("concurrency", 8, "maximum simultaneous historical-IP checks per hostname")
 	maxIPs := fs.Int("max-ips", 100, "maximum unique historical IPs tested per hostname")
 	maxPages := fs.Int("max-pages", 10, "maximum API history pages per hostname (up to 100)")
@@ -115,6 +117,14 @@ func scanCommand(ctx context.Context, args []string, stdin io.Reader, stdout, st
 		return 2
 	}
 	domains = append(domains, fs.Args()...)
+	if *color != "auto" && *color != "always" && *color != "never" {
+		fmt.Fprintln(stderr, "color must be auto, always or never")
+		return 2
+	}
+	if *logFile != "" && *logFile != "none" && ((*jsonFile != "" && samePath(*logFile, *jsonFile)) || (*csvFile != "" && samePath(*logFile, *csvFile))) {
+		fmt.Fprintln(stderr, "event log and report paths must be different")
+		return 2
+	}
 	if *timeout <= 0 || *timeout > 5*time.Minute || *apiTimeout <= 0 || *maxBody < 1 || *maxBody > 64<<20 || *redirects < 0 || *redirects > 10 || *apiInterval < 0 {
 		fmt.Fprintln(stderr, "invalid time, body-size, redirect, or API interval limit")
 		return 2
@@ -198,7 +208,20 @@ func scanCommand(ctx context.Context, args []string, stdin io.Reader, stdout, st
 			return 2
 		}
 	}
-	report := output.Report{SchemaVersion: 1, ToolVersion: version, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Networks: db.Metadata(), Results: []scan.Result{}}
+	recorder, err := output.OpenRecorder(*logFile, stderr, output.ColorEnabled(*color, stderr))
+	if err != nil {
+		fmt.Fprintln(stderr, "open event log:", err)
+		return 1
+	}
+	defer recorder.Close()
+	scanner.Observe = recorder.Observe
+	recorder.Observe(scan.Event{Kind: "run_start", Message: fmt.Sprintf("origin-ip-finder %s; network database %s; log=%s", version, db.Metadata().Version, recorder.Path), Settings: map[string]string{
+		"tool_version": version, "network_version": db.Metadata().Version, "targets": strconv.Itoa(len(targets)),
+		"concurrency": strconv.Itoa(*workers), "max_ips": strconv.Itoa(*maxIPs), "max_pages": strconv.Itoa(*maxPages),
+		"baseline_samples": strconv.Itoa(*samples), "timeout": timeout.String(), "max_body_bytes": strconv.FormatInt(*maxBody, 10),
+		"max_redirects": strconv.Itoa(*redirects), "path": *path, "allow_private": strconv.FormatBool(*allowPrivate),
+	}})
+	report := output.Report{SchemaVersion: 2, ToolVersion: version, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Networks: db.Metadata(), Results: []scan.Result{}}
 	failed := false
 	for i, hostname := range targets {
 		if ctx.Err() != nil {
@@ -208,13 +231,7 @@ func scanCommand(ctx context.Context, args []string, stdin io.Reader, stdout, st
 		fmt.Fprintf(stderr, "[%d/%d] %s\n", i+1, len(targets), hostname)
 		result := scanner.Scan(ctx, hostname)
 		report.Results = append(report.Results, result)
-		for _, msg := range result.Warnings {
-			fmt.Fprintf(stderr, "%s: %s\n", hostname, msg)
-		}
-		for _, msg := range result.Errors {
-			fmt.Fprintf(stderr, "%s: %s\n", hostname, msg)
-			failed = true
-		}
+		failed = failed || len(result.Errors) > 0
 		if *format == "jsonl" {
 			if err := json.NewEncoder(stdout).Encode(result); err != nil {
 				fmt.Fprintln(stderr, err)
@@ -225,12 +242,14 @@ func scanCommand(ctx context.Context, args []string, stdin io.Reader, stdout, st
 	if *jsonFile != "" {
 		if err := output.AtomicFile(*jsonFile, func(w io.Writer) error { return output.JSON(w, report) }); err != nil {
 			fmt.Fprintln(stderr, "write JSON:", err)
+			recorder.Observe(scan.Event{Kind: "error", Message: "write JSON: " + err.Error()})
 			return 1
 		}
 	}
 	if *csvFile != "" {
 		if err := output.AtomicFile(*csvFile, func(w io.Writer) error { return output.CSV(w, report) }); err != nil {
 			fmt.Fprintln(stderr, "write CSV:", err)
+			recorder.Observe(scan.Event{Kind: "error", Message: "write CSV: " + err.Error()})
 			return 1
 		}
 	}
@@ -244,6 +263,11 @@ func scanCommand(ctx context.Context, args []string, stdin io.Reader, stdout, st
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	recorder.Observe(scan.Event{Kind: "run_complete", Message: fmt.Sprintf("targets=%d operational_errors=%t", len(report.Results), failed)})
+	if err := recorder.Close(); err != nil {
+		fmt.Fprintln(stderr, "write event log or console:", err)
 		return 1
 	}
 	if failed {

@@ -97,4 +97,16 @@ GitHub Actions 会测试并生成六个平台的压缩包及 SHA256 校验清单
 
 ## 识别准确性与国内外覆盖
 
-当前12个条目并非12家独立CDN/WAF厂商：3个有入口网段证据、5个保守按回源范围收录、4个仅普通云归属；暂未导入国内厂商入口网段。仅靠这些范围不能保证准确，也不能确认站点是否启用了WAF。国内外名单、官方IP归属查询渠道、CNAME及响应指纹的作用与限制，见[识别准确性与覆盖调查](docs/detection.md)。这些补充识别方式尚未接入v0.1.0。
+当前12个条目并非12家独立CDN/WAF厂商：3个有入口网段证据、5个保守按回源范围收录、4个仅普通云归属；暂未导入国内厂商入口网段。仅靠这些范围不能保证准确，也不能确认站点是否启用了WAF。国内外名单、官方IP归属查询渠道、CNAME及响应指纹的作用与限制，见[识别准确性与覆盖调查](docs/detection_zh.md)。这些补充识别方式尚未接入v0.1.0。
+
+## v0.2.0 响应证据与日志
+
+控制台实时打印当前基线和历史 IP 的连接地址、状态码、正文长度/SHA256、TLS 验证、选定响应头及差异，并给出代理证据结论。绿色表示内容匹配或源站候选，青色表示进度或已知代理证据，黄色表示待核实，红色表示请求错误；以文字结论为准。
+
+```bat
+origin-ip-finder.exe scan -d app.example.com --color auto --log scan-events.jsonl --json results.json
+```
+
+默认自动写入 `logs/scan-*.jsonl`，`--log none` 可关闭。指定的日志文件必须不存在。`--color auto|always|never` 控制进度颜色，`NO_COLOR` 优先；机器格式输出与日志不带颜色。日志不保存 Cookie、Authorization 或正文，但会保留请求 URL，请不要在 `--path` 放密钥。详细证据保存在 schema 2 JSON；CSV 保持简表格式。
+
+响应头规则有限覆盖 Cloudflare、CloudFront、Azure Front Door、Fastly、阿里云 CDN、腾讯云 CDN、华为云 CDN 和火山引擎 CDN，不能据此承诺全部产品或地区都可识别。普通 Server / X-Cache 不会单独确定厂商。网段与同厂商响应头相互印证才输出 `corroborated_proxy`，也不等于已确认开启 WAF。详见 [证据与覆盖清单](docs/detection_zh.md)。项目以英文为主，中文文档独立维护。

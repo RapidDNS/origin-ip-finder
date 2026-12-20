@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/RapidDNS/origin-ip-finder/internal/evidence"
 	"github.com/RapidDNS/origin-ip-finder/internal/netclass"
 	"github.com/RapidDNS/origin-ip-finder/internal/probe"
 	"github.com/RapidDNS/origin-ip-finder/internal/rapiddns"
@@ -50,12 +51,15 @@ type MatchReference struct {
 }
 
 type Check struct {
-	Response probe.Response   `json:"response"`
-	Matched  bool             `json:"matched"`
-	Matches  []MatchReference `json:"matches,omitempty"`
+	Proxy      evidence.Assessment `json:"proxy"`
+	Comparison *Comparison         `json:"comparison,omitempty"`
+	Response   probe.Response      `json:"response"`
+	Matched    bool                `json:"matched"`
+	Matches    []MatchReference    `json:"matches,omitempty"`
 }
 
 type Candidate struct {
+	Conclusion      string           `json:"conclusion"`
 	IP              string           `json:"ip"`
 	RecordedDates   []string         `json:"recorded_dates"`
 	CurrentAddress  bool             `json:"current_address"`
@@ -81,6 +85,8 @@ type Result struct {
 }
 
 type Scanner struct {
+	// Observe may be called concurrently by candidate workers.
+	Observe  func(Event)
 	API      HistorySource
 	Networks *netclass.Database
 	Options  Options
@@ -143,18 +149,29 @@ func New(api HistorySource, networks *netclass.Database, opts Options) (*Scanner
 func (s *Scanner) Scan(ctx context.Context, hostname string) (out Result) {
 	start := time.Now()
 	out = Result{Hostname: hostname, Path: s.Options.Path, StartedAt: start.UTC().Format(time.RFC3339), CurrentNetworks: map[string][]netclass.Match{}, CurrentIPs: []string{}, Baselines: []Baseline{}, Candidates: []Candidate{}}
-	defer func() { out.DurationMS = time.Since(start).Milliseconds() }()
+	defer func() {
+		out.DurationMS = time.Since(start).Milliseconds()
+		for _, msg := range out.Warnings {
+			s.emit(Event{Kind: "warning", Hostname: out.Hostname, Message: msg})
+		}
+		for _, msg := range out.Errors {
+			s.emit(Event{Kind: "error", Hostname: out.Hostname, Message: msg})
+		}
+		s.emit(Event{Kind: "target_complete", Hostname: out.Hostname, Message: fmt.Sprintf("tested %d of %d historical IPs in %d ms", out.History.TestedIPs, out.History.UniqueIPs, out.DurationMS), History: &out.History})
+	}()
 	hostname, err := NormalizeHostname(hostname)
 	if err != nil {
 		out.Errors = append(out.Errors, err.Error())
 		return
 	}
 	out.Hostname = hostname
+	s.emit(Event{Kind: "target_start", Hostname: hostname, Message: "Fetching historical DNS records"})
 	history, historyErr := s.API.History(ctx, hostname)
 	if historyErr != nil {
 		out.Errors = append(out.Errors, "history: "+historyErr.Error())
 	}
 	out.History = HistorySummary{Records: len(history.Records), Pages: history.Pages, Complete: history.Complete, Limited: history.Limited, TimestampMeaning: history.TimestampMeaning}
+	s.emit(Event{Kind: "history", Hostname: hostname, Message: fmt.Sprintf("%d records, %d pages, complete=%t, limited=%t", len(history.Records), history.Pages, history.Complete, history.Limited), History: &out.History})
 	if history.Limited || !history.Complete {
 		out.Warnings = append(out.Warnings, "history_incomplete: API plan limits, page limits or request errors may hide additional addresses")
 	}
@@ -187,6 +204,7 @@ func (s *Scanner) Scan(ctx context.Context, hostname string) (out Result) {
 		}
 	}
 	sort.Strings(out.CurrentIPs)
+	s.emit(Event{Kind: "current_dns", Hostname: hostname, Message: strings.Join(out.CurrentIPs, ", ")})
 	if len(usable) == 0 {
 		out.Errors = append(out.Errors, "current DNS has no permitted public address")
 		return
@@ -197,6 +215,8 @@ func (s *Scanner) Scan(ctx context.Context, hostname string) (out Result) {
 			r := s.Fetch(ctx, probe.Request{Hostname: hostname, Path: s.Options.Path, Scheme: scheme, IPs: usable})
 			// No response bodies are retained in reports or evidence files.
 			r.Body = nil
+			assessment := evidence.Assess(r, out.CurrentNetworks[r.RemoteIP])
+			s.emit(Event{Kind: "baseline", Hostname: hostname, IP: r.RemoteIP, Message: fmt.Sprintf("%s sample %d", scheme, i+1), Response: &r, Proxy: &assessment})
 			baseline.Samples = append(baseline.Samples, r)
 			if !r.Comparable() || (i > 0 && !probe.ExactMatch(baseline.Samples[0], r)) {
 				baseline.Stable = false
@@ -206,6 +226,7 @@ func (s *Scanner) Scan(ctx context.Context, hostname string) (out Result) {
 			}
 		}
 		out.Baselines = append(out.Baselines, baseline)
+		s.emit(Event{Kind: "baseline_complete", Hostname: hostname, Message: fmt.Sprintf("%s stable=%t", scheme, baseline.Stable)})
 		if !baseline.Stable {
 			out.Warnings = append(out.Warnings, scheme+"_baseline_not_stable: responses changed, failed, were truncated, or stability was not sampled")
 		}
@@ -284,6 +305,8 @@ func (s *Scanner) check(ctx context.Context, hostname string, c Candidate, basel
 	ip := netip.MustParseAddr(c.IP)
 	if !s.Options.Probe.AllowPrivate && !probe.PublicAddress(ip) {
 		c.Classification = "skipped_non_public"
+		c.Conclusion = "Skipped a private or special-purpose address."
+		s.emit(Event{Kind: "candidate", Hostname: hostname, IP: c.IP, Candidate: &c})
 		return c
 	}
 	knownProxy, proxyEgress, cloud := false, false, false
@@ -292,7 +315,7 @@ func (s *Scanner) check(ctx context.Context, hostname string, c Candidate, basel
 		proxyEgress = proxyEgress || ((n.Category == "cdn" || n.Category == "waf") && n.Scope == "origin-egress")
 		cloud = cloud || n.Category == "cloud"
 	}
-	matched, generic, stableMatch := false, false, false
+	matched, generic, stableMatch, headerProxy, headerHint := false, false, false, false, false
 	for _, scheme := range []string{"http", "https"} {
 		if ctx.Err() != nil {
 			break
@@ -300,6 +323,15 @@ func (s *Scanner) check(ctx context.Context, hostname string, c Candidate, basel
 		r := s.Fetch(ctx, probe.Request{Hostname: hostname, Path: s.Options.Path, Scheme: scheme, IPs: []netip.Addr{ip}})
 		r.Body = nil
 		check := Check{Response: r}
+		check.Proxy = evidence.Assess(r, c.Networks)
+		headerProxy = headerProxy || check.Proxy.State == "probable_proxy"
+		headerHint = headerHint || check.Proxy.State == "proxy_hint"
+		for _, b := range baselines {
+			if b.Scheme == scheme && len(b.Samples) > 0 {
+				check.Comparison = compare(b.Samples[0], r, MatchReference{Scheme: b.Scheme, Sample: 1})
+				break
+			}
+		}
 		for _, b := range baselines {
 			for i, reference := range b.Samples {
 				if probe.ExactMatch(reference, r) {
@@ -312,6 +344,7 @@ func (s *Scanner) check(ctx context.Context, hostname string, c Candidate, basel
 		}
 		matched = matched || check.Matched
 		c.Checks = append(c.Checks, check)
+		s.emit(Event{Kind: "probe", Hostname: hostname, IP: c.IP, Check: &check})
 	}
 	switch {
 	case !matched:
@@ -321,6 +354,10 @@ func (s *Scanner) check(ctx context.Context, hostname string, c Candidate, basel
 	case proxyEgress:
 		c.Classification = "matched_proxy_egress_range"
 		c.Warnings = append(c.Warnings, "published proxy egress range; its use as a visitor-facing edge is not established")
+	case headerProxy:
+		c.Classification = "matched_probable_proxy"
+	case headerHint:
+		c.Classification = "matched_proxy_hint"
 	case c.CurrentAddress:
 		c.Classification = "matched_current_address"
 	case generic:
@@ -335,7 +372,7 @@ func (s *Scanner) check(ctx context.Context, hostname string, c Candidate, basel
 		c.OriginCandidate = true
 	}
 	if matched && !knownProxy {
-		c.Warnings = append(c.Warnings, "a content match is an origin candidate, not proof of server ownership or absence of a proxy")
+		c.Warnings = append(c.Warnings, "a content match does not prove server ownership or absence of a proxy")
 	}
 	if len(c.Networks) == 0 {
 		c.Warnings = append(c.Warnings, "no published prefix matched; CDN/WAF coverage is incomplete")
@@ -343,6 +380,8 @@ func (s *Scanner) check(ctx context.Context, hostname string, c Candidate, basel
 	if generic {
 		c.Warnings = append(c.Warnings, "generic default or challenge page; not enough evidence to identify an origin")
 	}
+	c.Conclusion = conclusion(c)
+	s.emit(Event{Kind: "candidate", Hostname: hostname, IP: c.IP, Candidate: &c})
 	return c
 }
 

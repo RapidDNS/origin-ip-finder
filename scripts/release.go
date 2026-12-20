@@ -68,6 +68,11 @@ func release(version, commit, date, out, goCommand, entry, targets string) error
 		{name: "data/providers.json", path: filepath.Join("data", "providers.json"), mode: 0644},
 		{name: "docs/networks.md", path: filepath.Join("docs", "networks.md"), mode: 0644},
 		{name: "docs/api.md", path: filepath.Join("docs", "api.md"), mode: 0644},
+		{name: "docs/output.md", path: filepath.Join("docs", "output.md"), mode: 0644},
+		{name: "docs/detection.md", path: filepath.Join("docs", "detection.md"), mode: 0644},
+		{name: "docs/detection_zh.md", path: filepath.Join("docs", "detection_zh.md"), mode: 0644},
+		{name: "docs/releasing.md", path: filepath.Join("docs", "releasing.md"), mode: 0644},
+		{name: "docs/assets/origin-ip-finder.png", path: filepath.Join("docs", "assets", "origin-ip-finder.png"), mode: 0644},
 	}
 	for _, file := range files {
 		info, err := os.Stat(file.path)

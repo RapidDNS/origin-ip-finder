@@ -149,12 +149,18 @@ func TestScanStdinAndCredentialSafeJSON(t *testing.T) {
 	}))
 	defer server.Close()
 	// Empty history avoids DNS and target requests entirely; only this local API is contacted.
-	code, out, err := invoke(t, "\ufeff# input list\n Example.COM. \nexample.com\n\n", "scan", "-l", "-", "--format", "json", "--api-base-url", server.URL, "--api-interval", "0", "--api-retries", "0")
+	logPath := filepath.Join(t.TempDir(), "events.jsonl")
+	t.Setenv("NO_COLOR", "")
+	code, out, err := invoke(t, "\ufeff# input list\n Example.COM. \nexample.com\n\n", "scan", "-l", "-", "--format", "json", "--api-base-url", server.URL, "--api-interval", "0", "--api-retries", "0", "--log", logPath, "--color", "always")
 	if code != 0 || requests.Load() != 1 {
 		t.Fatalf("scan failed or duplicate hostname requested: code=%d count=%d stderr=%q", code, requests.Load(), err)
 	}
 	if strings.Contains(out+err, key) {
 		t.Fatal("credential leaked to output")
+	}
+	journal, readErr := os.ReadFile(logPath)
+	if readErr != nil || !strings.Contains(string(journal), `"kind":"run_complete"`) || strings.Contains(string(journal), key) || strings.Contains(string(journal), `\u001b`) || strings.Contains(out, "\x1b[") || !strings.Contains(err, "\x1b[") {
+		t.Fatalf("journal/color separation failed: %v", readErr)
 	}
 	var report output.Report
 	if e := json.Unmarshal([]byte(out), &report); e != nil {
@@ -162,6 +168,9 @@ func TestScanStdinAndCredentialSafeJSON(t *testing.T) {
 	}
 	if len(report.Results) != 1 || report.Results[0].Hostname != "example.com" || !report.Results[0].History.Complete {
 		t.Fatalf("incorrect normalized result: %+v", report.Results)
+	}
+	if report.SchemaVersion != 2 {
+		t.Fatal("expected report schema 2")
 	}
 }
 

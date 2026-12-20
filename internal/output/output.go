@@ -69,7 +69,7 @@ func csvSafe(row []string) []string {
 
 func Table(w io.Writer, report Report) error {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "HOSTNAME\tIP\tHTTP\tHTTPS\tRESULT\tPROVIDER")
+	fmt.Fprintln(tw, "HOSTNAME\tIP\tHTTP\tHTTPS\tRESULT\tPROXY\tPROVIDER")
 	for _, result := range report.Results {
 		for _, c := range result.Candidates {
 			httpResult, httpsResult := "-", "-"
@@ -87,7 +87,14 @@ func Table(w io.Writer, report Report) error {
 					httpsResult = value
 				}
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", result.Hostname, c.IP, httpResult, httpsResult, c.Classification, providerNames(c.Networks))
+			var states []string
+			for _, check := range c.Checks {
+				state := check.Proxy.State
+				if state != "" && !strings.Contains(";"+strings.Join(states, ";")+";", ";"+state+";") {
+					states = append(states, state)
+				}
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", result.Hostname, c.IP, httpResult, httpsResult, c.Classification, strings.Join(states, ";"), providerNames(c.Networks))
 		}
 	}
 	return tw.Flush()

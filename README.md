@@ -1,8 +1,10 @@
 # origin-ip-finder
 
+![Origin IP Finder — trace history, compare evidence](docs/assets/origin-ip-finder.png)
+
 Find **possible origin IPs** from RapidDNS history, then check whether they still serve the current website.
 
-The tool fetches the current page, connects directly to each historical IPv4/IPv6 address on **80 and 443**, and compares complete responses. It keeps the original hostname in the HTTP Host header and TLS SNI. A separate, sourced CIDR database labels known CDN, WAF and cloud networks.
+The tool fetches the current page, connects directly to each historical IPv4/IPv6 address on **80 and 443**, and compares complete responses. It keeps the original hostname in the HTTP Host header and TLS SNI. A sourced CIDR database and documented response-header clues label proxy evidence. Live colored diagnostics explain each comparison, with a JSONL event journal saved by default.
 
 [中文说明](README_zh.md) · [Releases](https://github.com/RapidDNS/origin-ip-finder/releases) · [Network sources and coverage](docs/networks.md) · [RapidDNS API](docs/api.md)
 
@@ -69,6 +71,8 @@ origin-ip-finder scan -d app.example.com \
 | `--baseline-samples` | `2` | Current-page samples per scheme; detects changing content |
 | `--max-body-bytes` | `2097152` | Maximum decoded body; truncated responses cannot match |
 | `--max-redirects` | `5` | Same-host redirects, pinned to the selected IPs |
+| `--color` | `auto` | Progress colors: `auto`, `always`, `never`; honors `NO_COLOR` |
+| `--log` | unique file in `logs/` | JSONL event journal; `none` disables it |
 | `--format` | `table` | `table`, `json`, `jsonl` or `csv` on stdout |
 | `--json` / `--csv` | unset | Additional report files |
 | `--allow-private` | off | Allow non-public IPs for controlled local testing |
@@ -87,6 +91,8 @@ TLS uses normal hostname and certificate-chain verification. A certificate error
 
 | Result | Meaning |
 | --- | --- |
+| `matched_probable_proxy` | Content matches, but a provider header combination suggests a proxy. |
+| `matched_proxy_hint` | Content matches, but a provider header clue needs verification. |
 | `matched_unclassified_ip` | Exact stable-page match; no known proxy range matched. **Possible origin**, not proof that no CDN/WAF is present. |
 | `matched_cloud_host` | Exact stable-page match in an ordinary cloud range. **Possible origin**; cloud hosting itself is not a CDN classification. |
 | `matched_known_proxy` | Match in a published visitor-facing CDN/WAF range. |
@@ -134,4 +140,18 @@ Application code is [MIT licensed](LICENSE). Published network data retains its 
 
 ## Detection accuracy and provider coverage
 
-The 12 database entries are products/providers, not 12 independent CDN/WAF vendors: three have visitor-facing edge evidence, five are conservatively scoped to origin egress, and four identify ordinary cloud networks. No mainland-China provider edge ranges are currently bundled. A CIDR miss never establishes that a host has no CDN or WAF. Official provider lookup APIs, CNAME chains and HTTP fingerprints are researched next steps, not v0.1.0 features. See the [provider inventory and evidence plan (Chinese)](docs/detection.md).
+The 12 database entries are products/providers, not 12 independent CDN/WAF vendors: three have visitor-facing edge evidence, five are conservatively scoped to origin egress, and four identify ordinary cloud networks. No mainland-China provider edge ranges are currently bundled. A CIDR miss never establishes that a host has no CDN or WAF. v0.2.0 adds selected response-header rules and network/header corroboration. Official provider lookup APIs and CNAME fingerprints remain future work. See the [provider inventory and evidence boundaries](docs/detection.md).
+
+## Diagnostics and logs
+
+```sh
+origin-ip-finder scan -d app.example.com --color auto --log scan-events.jsonl --json results.json
+```
+
+Progress goes to stderr and includes connection IP, status, body length/SHA256, TLS verification, selected headers, redirect evidence, header differences and the reason for each conclusion. Green marks exact matches and possible origins, cyan marks progress/known proxy evidence, yellow marks uncertainty, and red marks request errors. Text labels remain authoritative; color never means a confirmed origin.
+
+`--color auto` avoids ANSI in redirected output; `NO_COLOR` disables color even with `always`. JSON/JSONL/CSV stdout is always color-free. Event logs are enabled by default, have unique names, and do not store credentials, cookies or response bodies. Explicit log paths must not already exist. URLs and query strings are recorded: do not put secrets in `--path`.
+
+JSON report schema 2 adds `headers`, per-check `proxy` and `comparison`, and candidate `conclusion` fields. CSV retains the compact v0.1 columns; use JSON for full evidence. See [output rules and official header references](docs/output.md).
+
+English is the primary language for documentation, CLI output, code comments, commits and release notes. Chinese documentation is maintained separately.

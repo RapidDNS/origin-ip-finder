@@ -42,28 +42,30 @@ type Request struct {
 }
 
 type Hop struct {
-	URL      string `json:"url"`
-	RemoteIP string `json:"remote_ip,omitempty"`
-	Status   int    `json:"status"`
+	Headers  map[string]string `json:"headers,omitempty"`
+	URL      string            `json:"url"`
+	RemoteIP string            `json:"remote_ip,omitempty"`
+	Status   int               `json:"status"`
 }
 
 type Response struct {
-	Scheme      string `json:"scheme"`
-	URL         string `json:"url"`
-	FinalURL    string `json:"final_url,omitempty"`
-	RemoteIP    string `json:"remote_ip,omitempty"`
-	Status      int    `json:"status,omitempty"`
-	ContentType string `json:"content_type,omitempty"`
-	Title       string `json:"title,omitempty"`
-	Bytes       int64  `json:"bytes"`
-	SHA256      string `json:"sha256,omitempty"`
-	Truncated   bool   `json:"truncated"`
-	TLSVerified bool   `json:"tls_verified"`
-	DurationMS  int64  `json:"duration_ms"`
-	Redirects   []Hop  `json:"redirects,omitempty"`
-	Error       string `json:"error,omitempty"`
-	ErrorKind   string `json:"error_kind,omitempty"`
-	Body        []byte `json:"-"`
+	Headers     map[string]string `json:"headers,omitempty"`
+	Scheme      string            `json:"scheme"`
+	URL         string            `json:"url"`
+	FinalURL    string            `json:"final_url,omitempty"`
+	RemoteIP    string            `json:"remote_ip,omitempty"`
+	Status      int               `json:"status,omitempty"`
+	ContentType string            `json:"content_type,omitempty"`
+	Title       string            `json:"title,omitempty"`
+	Bytes       int64             `json:"bytes"`
+	SHA256      string            `json:"sha256,omitempty"`
+	Truncated   bool              `json:"truncated"`
+	TLSVerified bool              `json:"tls_verified"`
+	DurationMS  int64             `json:"duration_ms"`
+	Redirects   []Hop             `json:"redirects,omitempty"`
+	Error       string            `json:"error,omitempty"`
+	ErrorKind   string            `json:"error_kind,omitempty"`
+	Body        []byte            `json:"-"`
 }
 
 func (r Response) Comparable() bool {
@@ -198,7 +200,7 @@ func (f Fetcher) Fetch(ctx context.Context, q Request) (out Response) {
 		resp, err := transport.RoundTrip(req)
 		if resp != nil && resp.StatusCode >= 300 && resp.StatusCode < 400 && resp.Header.Get("Location") != "" {
 			mu.Lock()
-			hops = append(hops, Hop{URL: req.URL.String(), RemoteIP: connected, Status: resp.StatusCode})
+			hops = append(hops, Hop{URL: req.URL.String(), RemoteIP: connected, Status: resp.StatusCode, Headers: SelectedHeaders(resp.Header)})
 			mu.Unlock()
 		}
 		return resp, err
@@ -235,6 +237,9 @@ func (f Fetcher) Fetch(ctx context.Context, q Request) (out Response) {
 	}}
 	req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
 	resp, err := client.Do(req)
+	if resp != nil {
+		out.Headers = SelectedHeaders(resp.Header)
+	}
 	mu.Lock()
 	out.RemoteIP = connected
 	out.Redirects = hops
