@@ -131,3 +131,7 @@ go run ./scripts/release.go -version v0.1.0 -out dist
 CI tests Linux, Windows and macOS. Tagging a semantic version triggers tested six-platform builds and a GitHub Release. See [release instructions](docs/releasing.md). The application uses the Go standard library and has no runtime service dependency beyond DNS, the RapidDNS API and the target websites.
 
 Application code is [MIT licensed](LICENSE). Published network data retains its documented third-party provenance; the project does not claim to relicense the source services or their documentation.
+
+## Detection accuracy and provider coverage
+
+The 12 database entries are products/providers, not 12 independent CDN/WAF vendors: three have visitor-facing edge evidence, five are conservatively scoped to origin egress, and four identify ordinary cloud networks. No mainland-China provider edge ranges are currently bundled. A CIDR miss never establishes that a host has no CDN or WAF. Official provider lookup APIs, CNAME chains and HTTP fingerprints are researched next steps, not v0.1.0 features. See the [provider inventory and evidence plan (Chinese)](docs/detection.md).
