@@ -77,7 +77,7 @@ def build(tag, out):
     out = out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     check(not out.exists(), "Output directory already exists")
-    checksums = []
+    checksums = {}
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
         tmp = Path(temp)
         stage = tmp / "packages"
@@ -99,9 +99,10 @@ def build(tag, out):
                 check(payload == files, "Archive bytes differ from inputs")
                 if (system, arch) == (HOST, ARCH):
                     smoke(tmp / "unpacked", payload, binary, version)
-                checksums.append(hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name)
+                checksums[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
                 print("Verified", path.name, flush=True)
-        (stage / "SHA256SUMS").write_bytes(("\n".join(sorted(checksums)) + "\n").encode("ascii"))
+        manifest = "".join(f"{checksums[name]}  {name}\n" for name in sorted(checksums))
+        (stage / "SHA256SUMS").write_bytes(manifest.encode("ascii"))
         stage.rename(out)
 
 
