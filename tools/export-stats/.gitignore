@@ -1,0 +1,7 @@
+/export-stats
+/export-stats.exe
+/reports/
+/export-stats-*/
+/bin/
+*.test
+*.out

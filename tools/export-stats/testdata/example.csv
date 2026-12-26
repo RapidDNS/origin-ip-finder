@@ -1,0 +1,12 @@
+Domain,Address,Type,Date
+example.com,192.0.2.10,A,2026-01-01
+www.example.com,192.0.2.10,A,2026-01-01
+WWW.EXAMPLE.COM.,192.0.2.10,a,2026-01-01
+www.example.com,192.0.2.10,A,2026-02-01
+files.example.com,2001:db8::1,AAAA,2026-03-05
+files.example.com,2001:0db8:0:0:0:0:0:1,AAAA,2026-03-05
+cdn.example.com,www.example.com,CNAME,
+*.example.com,"a,b",TXT,2026-02-30
+outside.example.org,192.0.2.55,A,2026-02-01
+bad.example.com,invalid,AAAA,2026-03-05
+example.com,Unavailable,RESTRICTED,2026-03-05
