@@ -2,7 +2,25 @@
 
 这个独立工具只读本地 CSV 和 ZIP 文件，无需 API key。它不连接网站，不生成域名或 IP 明细清单，统计结果只代表输入文件中已有的数据。
 
-## 使用
+## 下载和使用
+
+在[发布页面](https://github.com/RapidDNS/origin-ip-finder/releases)选择标题含有 **export-stats** 的版本。Windows 用 ZIP，Linux 和 macOS 用 tar.gz。macOS 的文件名中标有 `darwin`。Intel 和 AMD 的 x86-64 电脑选 `amd64`，苹果芯片和其他 64 位 ARM 设备选 `arm64`。可以用同一版本的 `SHA256SUMS` 核对下载文件。
+
+解压后无需安装 Go。进入解压目录，Windows 在命令提示符里运行以下命令。
+
+```bat
+export-stats.exe --version
+export-stats.exe --root example.com testdata\example.csv
+```
+
+macOS 和 Linux 在终端里运行以下命令。
+
+```sh
+./export-stats --version
+./export-stats --root example.com testdata/example.csv
+```
+
+## 从源码编译
 
 在本目录编译。Windows Terminal 的命令提示符标签页可以直接运行下面两行。
 

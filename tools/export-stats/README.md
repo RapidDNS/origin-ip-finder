@@ -4,7 +4,21 @@
 
 A standalone, offline summary of existing RapidDNS CSV and ZIP exports. It writes aggregate counts and data quality checks. It uses the Go standard library, reads regular local files, and has no network client, API credentials or dependencies on the parent CLI.
 
-## Run the example
+## Download and run
+
+Choose the **export-stats** entry on the [releases page](https://github.com/RapidDNS/origin-ip-finder/releases). Select Windows, Linux or macOS (`darwin`), then `amd64` for x86-64 or `arm64` for Apple silicon and other 64-bit ARM processors. Compare your archive with `SHA256SUMS` before extracting it. You can run the included executable without installing Go.
+
+In the extracted directory, use `export-stats.exe --version` on Windows or `./export-stats --version` on macOS and Linux to check your version. Then run the sample command for your system.
+
+```bat
+export-stats.exe --root example.com testdata\example.csv
+```
+
+```sh
+./export-stats --root example.com testdata/example.csv
+```
+
+## Build from source
 
 Build from this directory using a supported Go compiler (module language version 1.22). On Windows, use `go build -trimpath -o export-stats.exe .` and run `export-stats.exe` in Command Prompt. On Linux or macOS:
 

@@ -84,6 +84,12 @@ func TestEndToEndReports(t *testing.T) {
 }
 
 func TestErrorsAndEmptyStates(t *testing.T) {
+	if code, out, stderr := invoke("--version"); code != 0 || out != "export-stats "+version+"\n" || stderr != "" {
+		t.Fatalf("unexpected version response: %d %q %q", code, out, stderr)
+	}
+	if code := run([]string{"--version"}, brokenWriter{}, io.Discard); code != 1 {
+		t.Fatal("version output failure was ignored")
+	}
 	if status, _, _ := invoke("--help"); status != 0 {
 		t.Fatal("help failed")
 	}

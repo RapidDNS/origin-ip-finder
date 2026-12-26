@@ -12,8 +12,12 @@ import (
 	"time"
 )
 
+// Official packages set version at build time.
+var version = "dev"
+
 const help = `RapidDNS · Offline export statistics
 Usage: export-stats [--root example.com] [--out NEW_DIRECTORY] FILE [FILE...]
+       export-stats --version
 Reads local UTF-8 CSV and ZIP exports. All CSV tables form a single report.
 --root limits the counts to one root and its descendants.
 --out creates a new directory containing HTML, text, JSON and CSV summaries.
@@ -67,12 +71,19 @@ func run(args []string, out, errs io.Writer) int {
 	flags.SetOutput(errs)
 	root := flags.String("root", "", "optional root for counting")
 	dest := flags.String("out", "", "new report directory")
+	showVersion := flags.Bool("version", false, "print the export-stats version")
 	flags.Usage = func() { fmt.Fprint(errs, help) }
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
+	}
+	if *showVersion {
+		if _, err := fmt.Fprintln(out, "export-stats", version); err != nil {
+			return 1
+		}
+		return 0
 	}
 	if flags.NArg() == 0 {
 		flags.Usage()

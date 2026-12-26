@@ -20,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Use the Intel pool when hosted Apple silicon runners are at capacity.
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
     defaults:
       run:
         working-directory: tools/export-stats
@@ -37,6 +38,15 @@ jobs:
       - if: runner.os == 'Linux'
         run: go test -race ./...
       - run: go build -trimpath .
+      - name: Cross-compile the Apple silicon binary and tests
+        if: runner.os == 'macOS'
+        env:
+          GOARCH: arm64
+          CGO_ENABLED: '0'
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/export-stats-arm64" .
+          go test -c -o "$RUNNER_TEMP/export-stats-arm64.test" .
+          file "$RUNNER_TEMP/export-stats-arm64" | grep arm64
       - name: Check the standalone report
         shell: bash
         run: |
