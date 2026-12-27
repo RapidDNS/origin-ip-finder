@@ -19,4 +19,4 @@ Open `report.html` in the directory printed by the console. Under **Record dates
 
 ![HTML report from the same run, with 6 valid dates, 1 missing date and 1 invalid date](export-stats-v0.1.0-example-report.png)
 
-The same IPv6 address appears in two forms and counts once. Together with the IPv4 address, that makes **2 distinct IPs**. The report counts **3 subdomains**, with the root and the wildcard listed separately.
+The same IPv6 address appears in two forms and counts once. Together with the IPv4 address, that makes **2 distinct IPs**. The report counts **3 subdomains**, with the root and the wildcard listed separately. Those counts come entirely from the CSV. The program made no HTTP or HTTPS requests.

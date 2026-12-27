@@ -2,7 +2,9 @@
 
 [中文说明](README_zh.md)
 
-A standalone, offline summary of existing RapidDNS CSV and ZIP exports. It writes aggregate counts and data quality checks. It uses the Go standard library, reads regular local files, and has no network client, API credentials or dependencies on the parent CLI.
+`export-stats` v0.1.0 is a standalone program in the Origin IP Finder repository. It reads one or more local RapidDNS CSV or ZIP exports, counts distinct records across files and reports data quality issues. It requires no API key.
+
+**The run ends after the reports and console summary are written.** The program never fetches DNS records or sends HTTP or HTTPS requests on ports 80 or 443. A count of two distinct IPs means the file contains two different valid addresses in accepted A and AAAA rows. It tells you nothing about their reachability or role.
 
 ## Download and run
 
@@ -20,7 +22,14 @@ export-stats.exe --root example.com testdata\example.csv
 
 ## Sample output
 
-Of the 11 data rows, 8 pass the file checks. Two are repeats, leaving 6 distinct records. The report counts 3 subdomains and 2 distinct IPs. It counts the root and wildcard separately.
+The bundled CSV contains 11 data rows. One belongs to a different domain. The `--root` option filters the rows already in the file. It cannot retrieve missing records.
+
+| Scope for the same CSV | Accepted rows | Excluded rows | Repeats | Distinct records | Distinct IPs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Entire file, without `--root` | 9 | 2 | 2 | 7 | 3 |
+| `--root example.com` | 8 | 3 | 2 | 6 | 2 |
+
+With the filter, the report counts 3 subdomains. It lists the root row and wildcard separately. Without the filter, the console shows the number of distinct names and `distinct.subdomains` in JSON is `null`.
 
 [See the Windows Terminal output and HTML report from v0.1.0](https://github.com/RapidDNS/origin-ip-finder/blob/main/tools/export-stats/docs/example.md)
 

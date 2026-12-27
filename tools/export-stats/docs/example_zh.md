@@ -21,4 +21,4 @@ export-stats.exe --root example.com testdata\example.csv
 
 ![同一次运行生成的 HTML 报告，6 行日期有效，1 行缺失，1 行无效](export-stats-v0.1.0-example-report.png)
 
-再看 IP 数。同一个 IPv6 地址写了两种形式，只算 1 个。加上另一个 IPv4 地址，一共是 **2 个 IP**。按名字算，根域和通配符单列，剩下 **3 个子域名**。
+再看 IP 数。同一个 IPv6 地址写了两种形式，只算 1 个。加上另一个 IPv4 地址，一共是 **2 个 IP**。按名字算，根域和通配符单列，剩下 **3 个子域名**。这几个数都是从 CSV 里统计出来的。程序全程没有发出 HTTP 或 HTTPS 请求。
