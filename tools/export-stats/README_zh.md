@@ -20,6 +20,12 @@ macOS 和 Linux 在终端里运行以下命令。
 ./export-stats --root example.com testdata/example.csv
 ```
 
+## 示例结果
+
+示例文件共 11 行，8 行有效。去掉 2 行重复数据，剩下 6 条记录。按子域名算有 3 个，按 IP 算有 2 个。根域和通配符单列。
+
+[查看 v0.1.0 的 Windows Terminal 运行截图和 HTML 报告](https://github.com/RapidDNS/origin-ip-finder/blob/main/tools/export-stats/docs/example_zh.md)
+
 ## 从源码编译
 
 在本目录编译。Windows Terminal 的命令提示符标签页可以直接运行下面两行。
@@ -29,7 +35,7 @@ go build -trimpath -o export-stats.exe .
 export-stats.exe --root example.com --out reports\example testdata\example.csv
 ```
 
-示例文件共 11 行，有效 8 行，其中 2 行重复。共 3 个不同子域名、1 个通配符、1 行根域记录、2 个不同 IP。排除的 3 行分别是受限提示、根域范围以外的记录和地址格式错误。
+## 统计本地文件
 
 统计自己的本地文件时，参数放在文件名之前，路径有空格时加双引号。
 

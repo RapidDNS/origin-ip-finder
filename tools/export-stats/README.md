@@ -18,6 +18,12 @@ export-stats.exe --root example.com testdata\example.csv
 ./export-stats --root example.com testdata/example.csv
 ```
 
+## Sample output
+
+Of the 11 data rows, 8 pass the file checks. Two are repeats, leaving 6 distinct records. The report counts 3 subdomains and 2 distinct IPs. It counts the root and wildcard separately.
+
+[See the Windows Terminal output and HTML report from v0.1.0](https://github.com/RapidDNS/origin-ip-finder/blob/main/tools/export-stats/docs/example.md)
+
 ## Build from source
 
 Build from this directory using a supported Go compiler (module language version 1.22). On Windows, use `go build -trimpath -o export-stats.exe .` and run `export-stats.exe` in Command Prompt. On Linux or macOS:
@@ -26,8 +32,6 @@ Build from this directory using a supported Go compiler (module language version
 go build -trimpath -o export-stats .
 ./export-stats --root example.com --out reports/example testdata/example.csv
 ```
-
-The sample contains 11 rows. Eight pass the file checks, including two repeats. Of the six distinct records, some refer to the same address. The report counts three subdomains, one wildcard pattern, one root row and two distinct IPs. Three rows are excluded for different reasons.
 
 ## Use local files
 
