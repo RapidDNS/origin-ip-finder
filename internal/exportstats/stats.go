@@ -1,4 +1,6 @@
-package main
+// Package exportstats summarizes local RapidDNS CSV and ZIP exports.
+// It reports aggregate counts only and makes no network requests.
+package exportstats
 
 import (
 	"crypto/sha256"
@@ -9,8 +11,7 @@ import (
 	"time"
 )
 
-// Only aggregate fields are exported. No DNS values, per-owner results or
-// filename-derived labels are part of the report.
+// Report holds aggregate statistics without individual records or input names.
 type Report struct {
 	Schema        int          `json:"schema_version"`
 	GeneratedAt   string       `json:"generated_at_utc"`

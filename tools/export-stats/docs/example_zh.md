@@ -1,8 +1,8 @@
-# export-stats 示例报告里，两个 6 是怎么算出来的？
+# export-stats v0.1.0 示例报告里，两个 6 是怎么算出来的？
 
 [English](example.md) · [返回使用说明](../README_zh.md)
 
-我这里用的是 [export-stats v0.1.0 的 Windows x64 版](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0)。解压后，在 Windows Terminal 的命令提示符里跑一下[自带的 CSV 文件](../testdata/example.csv)。
+截图来自 [export-stats v0.1.0 的 Windows x64 历史版本](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0)。当时我在 Windows Terminal 的命令提示符里跑了[自带的 CSV 文件](../../../internal/exportstats/testdata/example.csv)。[当前的内部包](../../../internal/exportstats/README_zh.md)没有独立命令行入口。
 
 ```bat
 export-stats.exe --version

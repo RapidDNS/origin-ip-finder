@@ -1,4 +1,4 @@
-package main
+package exportstats
 
 import (
 	"bytes"
@@ -8,14 +8,18 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
 
-func invoke(args ...string) (int, string, string) {
-	var out, err bytes.Buffer
-	code := run(args, &out, &err)
-	return code, out.String(), err.String()
+func summary(t *testing.T, r Report) string {
+	t.Helper()
+	var out bytes.Buffer
+	if err := r.WriteSummary(&out); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
 }
 
 func TestEndToEndReports(t *testing.T) {
@@ -27,9 +31,16 @@ func TestEndToEndReports(t *testing.T) {
 		"test.example,=formula,ArbitraryLabel,2025-06-30\n"
 	input := localFile(t, "local-user-file.zip", zipData(t, map[string]string{"sensitive.csv": raw}))
 	dir := filepath.Join(t.TempDir(), "summaries", "offline report")
-	status, out, stderr := invoke("--root", "example", "--out", dir, input)
-	if status != 0 || stderr != "" || !strings.Contains(out, "Review the exclusions") {
-		t.Fatalf("CLI status %d %s %s", status, stderr, out)
+	result, err := Analyze([]string{input}, "example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := summary(t, result)
+	if !strings.Contains(out, "Review the exclusions") {
+		t.Fatalf("missing data quality warning: %s", out)
+	}
+	if err := result.Save(dir); err != nil {
+		t.Fatal(err)
 	}
 	reports := map[string]string{}
 	for _, ext := range []string{"html", "csv", "json", "txt"} {
@@ -48,12 +59,15 @@ func TestEndToEndReports(t *testing.T) {
 	if err := json.Unmarshal([]byte(reports["json"]), &r); err != nil {
 		t.Fatal(err)
 	}
+	if !reflect.DeepEqual(result, r) {
+		t.Fatal("saved JSON differs from the in-memory report")
+	}
 	assertBalanced(t, r)
 	if r.Distinct.IPs != 1 || *r.Distinct.Subdomains != 3 || r.Rows != 5 || r.Accepted != 4 || r.ExcludedTotal != 1 ||
 		r.Repeated != 1 || r.Distinct.Records != 3 || r.Dates.Missing != 1 {
 		t.Fatalf("wrong totals: %+v", r)
 	}
-	if !strings.HasPrefix(out, reports["txt"]) || !strings.Contains(reports["html"], "<span>Accepted rows</span><b>4</b>") ||
+	if out != reports["txt"] || !strings.Contains(reports["html"], "<span>Accepted rows</span><b>4</b>") ||
 		!strings.Contains(reports["html"], "class=\"review\"") || strings.Contains(reports["html"], "<script") {
 		t.Fatal("summary and report disagree")
 	}
@@ -73,8 +87,7 @@ func TestEndToEndReports(t *testing.T) {
 			t.Errorf("csv %s: %s", name, metrics[name])
 		}
 	}
-	status, _, stderr = invoke("--out", dir, input)
-	if status == 0 || !strings.Contains(stderr, "already exists") {
+	if err := result.Save(dir); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatal("existing directory accepted")
 	}
 	before, err := os.ReadFile(filepath.Join(dir, "report.json"))
@@ -84,31 +97,27 @@ func TestEndToEndReports(t *testing.T) {
 }
 
 func TestErrorsAndEmptyStates(t *testing.T) {
-	if code, out, stderr := invoke("--version"); code != 0 || out != "export-stats "+version+"\n" || stderr != "" {
-		t.Fatalf("unexpected version response: %d %q %q", code, out, stderr)
+	if _, err := Analyze(nil, ""); err == nil {
+		t.Fatal("expected an error for missing input")
 	}
-	if code := run([]string{"--version"}, brokenWriter{}, io.Discard); code != 1 {
-		t.Fatal("version output failure was ignored")
-	}
-	if status, _, _ := invoke("--help"); status != 0 {
-		t.Fatal("help failed")
-	}
-	if status, _, _ := invoke(); status != 2 {
-		t.Fatal("no inputs should be a usage error")
-	}
-	dir := filepath.Join(t.TempDir(), "results")
 	good := localFile(t, "first.csv", []byte(currentHeader))
 	broken := localFile(t, "second.csv", []byte("invalid\n"))
-	if status, out, stderr := invoke("--out", dir, good, broken); status == 0 || out != "" || !strings.Contains(stderr, "input 2") {
+	result, err := Analyze([]string{good, broken}, "")
+	if err == nil || !strings.Contains(err.Error(), "input 2") || !reflect.DeepEqual(result, Report{}) {
 		t.Fatal("partial output on invalid batch")
 	}
-	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("wrote files after a parse failure")
+	if _, err := Analyze([]string{good}, "*.example.com"); err == nil {
+		t.Fatal("accepted invalid root")
 	}
-	if status, out, _ := invoke("--out", dir, good); status != 0 || !strings.Contains(out, "Header only") {
+	result, err = Analyze([]string{good}, "")
+	if err != nil || !strings.Contains(summary(t, result), "Header only") {
 		t.Fatal("header-only status missing")
 	}
-	if status, out, _ := invoke("--root", "unrelated.invalid", "--out", dir+"-other", "testdata/example.csv"); status != 0 || !strings.Contains(out, "No rows accepted") {
+	if err := result.Save(""); err == nil {
+		t.Fatal("expected an explicit output directory")
+	}
+	result, err = Analyze([]string{"testdata/example.csv"}, "unrelated.invalid")
+	if err != nil || !strings.Contains(summary(t, result), "No rows accepted") {
 		t.Fatal("empty filter result not identified")
 	}
 }
@@ -116,7 +125,7 @@ func TestErrorsAndEmptyStates(t *testing.T) {
 func TestReportStagingCleanup(t *testing.T) {
 	parent := t.TempDir()
 	dest := filepath.Join(parent, "result")
-	_, err := save(dest, []document{{"first", []byte("ok")}, {filepath.Join("missing", "second"), nil}})
+	err := save(dest, []document{{"first", []byte("ok")}, {filepath.Join("missing", "second"), nil}})
 	if err == nil {
 		t.Fatal("expected staging failure")
 	}
@@ -134,8 +143,8 @@ func TestLargeInputAndFormatting(t *testing.T) {
 	if r.Accepted != n || r.Repeated != n-1 || r.Distinct.Records != 1 || !strings.Contains(string(v.text()), "10,001") {
 		t.Fatal("large input truncated or counted incorrectly")
 	}
-	if status := run([]string{"--out", filepath.Join(t.TempDir(), "report"), "testdata/example.csv"}, brokenWriter{}, io.Discard); status != 1 {
-		t.Fatal("ignored console write failure")
+	if err := r.WriteSummary(brokenWriter{}); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("expected summary write error, got %v", err)
 	}
 }
 

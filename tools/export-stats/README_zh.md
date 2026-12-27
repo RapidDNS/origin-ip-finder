@@ -1,12 +1,14 @@
-# RapidDNS 导出文件离线统计
+# export-stats v0.1.0 历史版本说明
 
-`export-stats` v0.1.0 是 Origin IP Finder 仓库里的独立程序。它读取一份或多份 RapidDNS 导出的本地 CSV、ZIP 文件，合并统计、跨文件去重，列出数据异常的原因，无需 API key。
+以下命令仅适用于 [v0.1.0 历史版本](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0)。当前的统计代码已移至[内部包](../../internal/exportstats/README_zh.md)，不再单独构建或发布 `export-stats`。
+
+历史版本读取一份或多份 RapidDNS 导出的本地 CSV、ZIP 文件，合并统计、跨文件去重，列出数据异常的原因，无需 API key。
 
 **写完报告并显示控制台摘要后，程序就结束了。** 它不会在线查询 DNS，也不会向 80 或 443 端口发送 HTTP 或 HTTPS 请求。报告中“独立 IP 数为 2”只说明计入统计的 A 和 AAAA 记录中有两个不同的有效地址，无法说明它们是否可访问、承担什么服务。
 
 ## 下载和使用
 
-在[发布页面](https://github.com/RapidDNS/origin-ip-finder/releases)选择标题含有 **export-stats** 的版本。Windows 用 ZIP，Linux 和 macOS 用 tar.gz。macOS 的文件名中标有 `darwin`。Intel 和 AMD 的 x86-64 电脑选 `amd64`，苹果芯片和其他 64 位 ARM 设备选 `arm64`。可以用同一版本的 `SHA256SUMS` 核对下载文件。
+在 [v0.1.0 发布页](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0)选择对应平台的文件。Windows 用 ZIP，Linux 和 macOS 用 tar.gz。macOS 的文件名中标有 `darwin`。Intel 和 AMD 的 x86-64 电脑选 `amd64`，苹果芯片和其他 64 位 ARM 设备选 `arm64`。可以用同一版本的 `SHA256SUMS` 核对下载文件。
 
 解压后无需安装 Go。进入解压目录，Windows 在命令提示符里运行以下命令。
 
@@ -34,15 +36,6 @@ macOS 和 Linux 在终端里运行以下命令。
 指定根域后，示例中有 3 个不同子域名，根域和通配符单列。省略根域时，控制台显示不同名称的数量，JSON 中的 `distinct.subdomains` 为 `null`，表示未计算子域名数。
 
 [查看 v0.1.0 的 Windows Terminal 运行截图和 HTML 报告](https://github.com/RapidDNS/origin-ip-finder/blob/main/tools/export-stats/docs/example_zh.md)
-
-## 从源码编译
-
-在本目录编译。Windows Terminal 的命令提示符标签页可以直接运行下面两行。
-
-```bat
-go build -trimpath -o export-stats.exe .
-export-stats.exe --root example.com --out reports\example testdata\example.csv
-```
 
 ## 统计本地文件
 
@@ -78,4 +71,4 @@ export-stats.exe --root example.com --out reports\review "first.zip" "second.csv
 
 退出码 0 表示写出报告成功，1 表示读取、统计或写入失败，2 表示缺少输入文件或参数错误。有效记录为零时，摘要会明确提示。
 
-测试与构建见[英文说明](README.md)。
+[English guide](README.md)

@@ -1,4 +1,4 @@
-package main
+package exportstats
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"io"
 	"strconv"
 )
 
@@ -71,7 +72,10 @@ func overview(r Report) view {
 	}
 	details := []metric{count("Distinct names", d.Names), count("Wildcard patterns", d.Wildcards)}
 	if d.Subdomains != nil {
-		details = append(details, count("Subdomains", *d.Subdomains), count("Root rows", *r.ApexRows))
+		details = append(details, count("Subdomains", *d.Subdomains))
+	}
+	if r.ApexRows != nil {
+		details = append(details, count("Root rows", *r.ApexRows))
 	}
 	details = append(details, count("Distinct IPs", d.IPs), count("Distinct IPv4", d.IPv4), count("Distinct IPv6", d.IPv6))
 	v.Sections = []section{
@@ -106,6 +110,12 @@ func overview(r Report) view {
 }
 
 const usageNote = "Counts describe the supplied files only. Accepted rows include repeats."
+
+// WriteSummary writes the same text as report.txt without creating any files.
+func (r Report) WriteSummary(w io.Writer) error {
+	_, err := bytes.NewReader(overview(r).text()).WriteTo(w)
+	return err
+}
 
 func (v view) text() []byte {
 	var buf bytes.Buffer

@@ -1,4 +1,4 @@
-package main
+package exportstats
 
 import (
 	"archive/zip"
@@ -170,7 +170,13 @@ func (c *counter) readFile(path string, remaining *int64) error {
 	return nil
 }
 
-func analyze(paths []string, root string) (Report, error) {
+// Analyze counts records across one or more local CSV files and ZIP archives.
+// An empty root applies no domain filter. A nonempty root limits the scope to that
+// name and its descendants. A read error discards the entire batch.
+func Analyze(paths []string, root string) (Report, error) {
+	if len(paths) == 0 {
+		return Report{}, errors.New("expected at least one local CSV or ZIP file")
+	}
 	c, err := newCounter(root)
 	if err != nil {
 		return Report{}, err

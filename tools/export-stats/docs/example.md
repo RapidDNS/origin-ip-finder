@@ -1,8 +1,8 @@
-# Reading the export-stats sample report
+# Reading the export-stats v0.1.0 sample report
 
 [中文示例](example_zh.md) · [Back to the guide](../README.md)
 
-I ran the [bundled sample](../testdata/example.csv) in Windows Terminal using the Command Prompt profile and the [Windows x64 release of export-stats v0.1.0](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0).
+These screenshots show the archived [Windows x64 release of export-stats v0.1.0](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0). I ran the [bundled sample](../../../internal/exportstats/testdata/example.csv) in Windows Terminal using the Command Prompt profile. The [current package](../../../internal/exportstats/README.md) has no separate command.
 
 ```bat
 export-stats.exe --version

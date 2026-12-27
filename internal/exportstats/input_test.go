@@ -1,4 +1,4 @@
-package main
+package exportstats
 
 import (
 	"archive/zip"
@@ -49,7 +49,7 @@ func readData(t *testing.T, root, content string) Report {
 }
 
 func TestCountsAndScope(t *testing.T) {
-	r, err := analyze([]string{"testdata/example.csv"}, "Example.COM.")
+	r, err := Analyze([]string{"testdata/example.csv"}, "Example.COM.")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,6 +68,29 @@ func TestCountsAndScope(t *testing.T) {
 	}
 	if !reflect.DeepEqual(r.Months, []MonthCount{{"2026-03", 2}, {"2026-02", 1}, {"2026-01", 3}}) {
 		t.Fatalf("monthly counts: %+v", r.Months)
+	}
+}
+
+func TestEntireFileAndScopedReportsAreIndependent(t *testing.T) {
+	paths := []string{"testdata/example.csv"}
+	whole, err := Analyze(paths, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	filtered, err := Analyze(paths, "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertBalanced(t, whole)
+	assertBalanced(t, filtered)
+	if whole.Schema != 1 || whole.Rows != 11 || whole.Accepted != 9 || whole.ExcludedTotal != 2 ||
+		whole.Repeated != 2 || whole.Distinct.Records != 7 || whole.Distinct.IPs != 3 ||
+		whole.Distinct.Names != 5 || whole.Distinct.Subdomains != nil || whole.ApexRows != nil {
+		t.Fatalf("unexpected whole-file counts: %+v", whole)
+	}
+	if filtered.Rows != whole.Rows || filtered.Accepted != whole.Accepted-1 ||
+		filtered.Distinct.IPs != 2 || filtered.Excluded.Outside != 1 {
+		t.Fatalf("unexpected root filter result: %+v", filtered)
 	}
 }
 
@@ -170,7 +193,7 @@ func TestZipMultipleTablesAndCrossFileDuplicates(t *testing.T) {
 		"info.txt":          "ignored",
 	}))
 	plain := localFile(t, "extra.csv", []byte(a))
-	r, err := analyze([]string{z, plain}, "")
+	r, err := Analyze([]string{z, plain}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +226,7 @@ func TestZIPIntegrity(t *testing.T) {
 		"one malformed table": zipData(t, map[string]string{"ok.csv": currentHeader, "bad.csv": "no-data\n"}),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := analyze([]string{localFile(t, "invalid.zip", data)}, ""); err == nil {
+			if _, err := Analyze([]string{localFile(t, "invalid.zip", data)}, ""); err == nil {
 				t.Fatal("corrupt ZIP accepted")
 			}
 		})
