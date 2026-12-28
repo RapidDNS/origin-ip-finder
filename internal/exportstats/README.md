@@ -23,7 +23,7 @@ The [sample CSV](testdata/example.csv) contains 11 rows. One valid row falls out
 
 Records are deduplicated across files using name, type, value and date. Accepted rows include repeats. The root and wildcard are counted separately from the three subdomains. Without a root, the subdomain count is undefined. Only valid A and AAAA rows contribute to distinct IPs. These counts describe the files alone.
 
-The reader supports both `Domain,Address,Type,Date` and `Subdomain,Type,Value,Date,Timestamp` headers. The date is optional. ZIP members are read in place. The combined uncompressed CSV size limit is 1 GiB and the per-record limit is 8 MiB.
+The reader supports `Domain,Address,Type,Date`, `Subdomain,Type,Value,Date,Timestamp` and the RapidDNS API export layout `Hostname,Type,Value,Observed at` headers. The date column is optional. ZIP members are read in place. The combined uncompressed CSV size limit is 1 GiB and the per-record limit is 8 MiB.
 
 From the repository root, run `go test -count=1 -cover ./internal/exportstats` and `go vet ./internal/exportstats`.
 

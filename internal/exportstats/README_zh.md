@@ -23,7 +23,7 @@
 
 不同文件中的记录按名称、类型、值和日期去重。有效行包含重复行。指定根域后，示例中有 3 个子域名，根域和通配符单列。未指定根域时不计算子域名数。独立 IP 数只统计 A、AAAA 中格式匹配的地址，无法据此判断地址是否可访问。
 
-支持 UTF-8 编码的 `Domain,Address,Type,Date` 和 `Subdomain,Type,Value,Date,Timestamp` 两种表头，日期列可省略。ZIP 内的 CSV 直接读取，全部 CSV 解压后合计不超过 1 GiB，单条记录不超过 8 MiB。
+支持 UTF-8 编码的 `Domain,Address,Type,Date`、`Subdomain,Type,Value,Date,Timestamp` 以及 RapidDNS API 导出的 `Hostname,Type,Value,Observed at` 表头，日期列可省略。ZIP 内的 CSV 直接读取，全部 CSV 解压后合计不超过 1 GiB，单条记录不超过 8 MiB。
 
 在仓库根目录运行 `go test -count=1 -cover ./internal/exportstats` 和 `go vet ./internal/exportstats` 即可检查该包。
 

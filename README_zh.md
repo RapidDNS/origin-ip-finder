@@ -108,7 +108,7 @@ origin-ip-finder scan -d app.example.com --networks providers.json
 origin-ip-finder.exe export-stats --root example.com --out reports\example "first.zip" "second.csv"
 ```
 
-`export-stats` 读取本地 UTF-8 编码的 RapidDNS CSV / ZIP 导出文件，输出汇总，并把 `report.html`、`report.txt`、`report.json`、`report.csv` 写入一个尚不存在的新目录（未指定 `--out` 时使用 `reports/` 下的唯一子目录）。随后它会用同一份文件里的有效 A/AAAA 记录，自动探测所有确切主机名，流程和输出格式与上文 `scan` 相同；`--json` / `--csv` 还能保存合并后的完整报告。统计本身在本地完成、不发网络请求；随后的探测会访问当前公共 DNS 和各目标网站的 80/443 端口。`--root` 把统计和探测主机名限定在根域及其下级，省略时范围为整份输入。报告只含汇总数字，不列出域名、地址、记录值或输入文件名。原先独立的 v0.1.0 程序只输出统计；现在由这个子命令取代，计数口径见 [内部包说明](internal/exportstats/README_zh.md)，旧版截图见 [历史版本说明](tools/export-stats/README_zh.md)。
+`export-stats` 读取本地 UTF-8 编码的 RapidDNS CSV / ZIP 导出文件，输出汇总，并把 `report.html`、`report.txt`、`report.json`、`report.csv` 写入一个尚不存在的新目录（未指定 `--out` 时使用 `reports/` 下的唯一子目录）。支持的列名组合包括 `Domain,Address,Type,Date`、`Subdomain,Type,Value,Date,Timestamp` 以及 `Hostname,Type,Value,Observed at`，日期列可省略。随后它会用同一份文件里的有效 A/AAAA 记录，自动探测所有确切主机名，流程和输出格式与上文 `scan` 相同；`--json` / `--csv` 还能保存合并后的完整报告。统计本身在本地完成、不发网络请求；随后的探测会访问当前公共 DNS 和各目标网站的 80/443 端口。`--root` 把统计和探测主机名限定在根域及其下级，省略时范围为整份输入。报告只含汇总数字，不列出域名、地址、记录值或输入文件名。原先独立的 v0.1.0 程序只输出统计；现在由这个子命令取代，计数口径见 [内部包说明](internal/exportstats/README_zh.md)，旧版截图见 [历史版本说明](tools/export-stats/README_zh.md)。
 
 ## 构建与发布
 

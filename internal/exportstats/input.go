@@ -34,7 +34,7 @@ func header(fields []string) (columns, error) {
 			idx = &col.kind
 		case "address", "value":
 			idx = &col.value
-		case "date":
+		case "date", "observed at", "observed_at":
 			idx = &col.date
 		default:
 			continue
@@ -45,7 +45,7 @@ func header(fields []string) (columns, error) {
 		*idx = i
 	}
 	if col.owner < 0 || col.kind < 0 || col.value < 0 {
-		return col, errors.New("expected CSV header Domain,Address,Type,Date or Subdomain,Type,Value,Date (Date optional)")
+		return col, errors.New("expected CSV header Domain,Address,Type,Date or Subdomain/Hostname,Type,Value,Observed at (date column optional)")
 	}
 	return col, nil
 }

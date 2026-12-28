@@ -130,3 +130,30 @@ func TestNormalizeRoot(t *testing.T) {
 		}
 	}
 }
+
+func TestObservedAtExportHeader(t *testing.T) {
+	input := "Hostname,Type,Value,Observed at\n" +
+		"www.example.com,A,192.0.2.1,2026-12-26\n" +
+		"www.example.com,AAAA,2001:db8::1,2026-11-02\n" +
+		"example.com,TXT,verification,2026-12-26\n"
+	path := localFile(t, "rapiddns-mcp.csv", []byte(input))
+	idx, err := Observe([]string{path}, "example.com", []string{"www.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := idx.Report
+	if report.Rows != 3 || report.Accepted != 3 || report.Dates.Valid != 3 ||
+		report.Dates.Missing != 0 || report.Dates.Invalid != 0 ||
+		report.Dates.First != "2026-11-02" || report.Dates.Last != "2026-12-26" ||
+		reflect.DeepEqual(report.Months, []MonthCount{{Month: "2026-12", Count: 2}, {Month: "2026-11", Count: 1}}) == false {
+		t.Fatalf("observed-at dates not counted: %+v", report)
+	}
+	want := map[string][]Record{"www.example.com": {
+		{Address: "192.0.2.1", Date: "2026-12-26"},
+		{Address: "2001:db8::1", Date: "2026-11-02"},
+	}}
+	if !reflect.DeepEqual(idx.Records, want) {
+		t.Fatalf("observed-at records: %#v", idx.Records)
+	}
+	assertBalanced(t, report)
+}
