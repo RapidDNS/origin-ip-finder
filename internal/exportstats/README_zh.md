@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-`internal/exportstats` 是仓库主模块里的 Go 内部包。它只读取本地 RapidDNS 导出文件，不联网，没有独立命令，也不再单独发布。
+`internal/exportstats` 是仓库主模块里的 Go 内部包。它只读取本地 RapidDNS 导出文件，不联网。主程序通过 `export-stats` 子命令提供统计并在统计后默认探测导出文件中的主机名，也在 `scan --export` 中使用它的地址记录；该包不再单独发布。
 
 ## 输入和输出
 
@@ -10,6 +10,7 @@
 - 返回的 `Report` 包含汇总数字、日期范围、月度分布和排除原因，不列出原始名称、地址、记录值或文件名。文件损坏时整批返回错误，不保留部分统计。
 - `Report.WriteSummary(w)` 向指定位置写入和 `report.txt` 一致的摘要，最多显示最近 6 个有记录的月份。
 - `Report.Save(dir)` 要求指定一个尚不存在的目录，一次写入 `report.html`、`report.txt`、`report.json`（格式版本 1）和 `report.csv`。HTML、JSON 和 CSV 保留全部月份。只调用统计功能不会写文件。
+- `Observe(paths, root, hosts)` 与统计使用同一套读取与校验，同时返回按规范化确切主机名分组的有效 A/AAAA 记录。`hosts` 非空时只保留这些主机名的记录，空时保留所有含有效地址记录的主机名，内存占用随保留记录数增长。返回记录按主机名、规范化地址和规范化日期去重，地址与统计口径一致。这些记录用于本地导出的动态探测，不应写入汇总报告。`NormalizeRoot` 用于校验并规范化可选的统计根域。
 
 ## 用示例核对结果
 

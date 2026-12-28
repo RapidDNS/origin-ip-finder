@@ -2,7 +2,7 @@
 
 [中文说明](README_zh.md)
 
-`internal/exportstats` is a Go package in the repository's main module. It reads local RapidDNS exports and returns aggregate counts. It has no command, separate release, API client or network activity.
+`internal/exportstats` is a Go package in the repository's main module. It reads local RapidDNS exports and returns aggregate counts. The main binary exposes it through the `export-stats` subcommand, which analyzes exports and then probes their hostnames by default, and uses its address records for `scan --export`. The package itself has no standalone release, API client or network activity.
 
 ## Inputs and results
 
@@ -10,6 +10,7 @@
 - The returned `Report` contains counts, date ranges, monthly totals and reasons for excluded rows. It omits raw names, addresses, record values and filenames. A malformed file fails the batch and returns no partial counts.
 - `Report.WriteSummary(w)` writes the same text as `report.txt` to the supplied writer. It shows up to six months.
 - `Report.Save(dir)` requires a new directory. It writes `report.html`, `report.txt`, `report.json` (schema 1) and `report.csv` together. HTML, JSON and CSV include all months. Analysis itself writes no files.
+- `Observe(paths, root, hosts)` performs the same read and also returns accepted A/AAAA records grouped by normalized exact hostname. A nonempty `hosts` slice limits the returned records to those names; an empty slice retains every hostname with address records, so memory scales with the retained records. Returned records are unique by hostname, normalized address and normalized date, and use the same validated/normalized addresses as the counts. These records are for local-export probing and must not be written into the aggregate reports. `NormalizeRoot` validates and normalizes an optional root for callers.
 
 ## Check the counts
 

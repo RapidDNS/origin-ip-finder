@@ -74,6 +74,22 @@ type counter struct {
 	names, records, ips map[[32]byte]struct{}
 	types               map[string]int64
 	months              map[string]int64
+	// onRecord, when set, receives each new distinct accepted record after
+	// normalization. Analysis alone leaves it nil and retains nothing.
+	onRecord func(name, kind, value, day string)
+}
+
+// NormalizeRoot validates an optional root domain filter and returns its
+// normalized form. An empty root applies no domain filter.
+func NormalizeRoot(root string) (string, error) {
+	if root == "" {
+		return "", nil
+	}
+	normalized := normalize(root)
+	if !validName(normalized) || strings.ContainsAny(normalized, "*_") {
+		return "", fmt.Errorf("invalid root: expected a DNS name in ASCII or punycode")
+	}
+	return normalized, nil
 }
 
 func newCounter(root string) (*counter, error) {
@@ -88,11 +104,12 @@ func newCounter(root string) (*counter, error) {
 	c.report.Scope = "Entire export"
 	c.report.Types = []TypeCount{}
 	c.report.Months = []MonthCount{}
-	if root != "" {
-		c.root = normalize(root)
-		if !validName(c.root) || strings.ContainsAny(c.root, "*_") {
-			return nil, fmt.Errorf("invalid root: expected a DNS name in ASCII or punycode")
-		}
+	normalized, err := NormalizeRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	if normalized != "" {
+		c.root = normalized
 		c.report.Scope = "Root and descendants"
 		c.report.Distinct.Subdomains = new(int64)
 		c.report.ApexRows = new(int64)
@@ -145,22 +162,30 @@ func typeBucket(kind string) string {
 	return "OTHER"
 }
 
-func (c *counter) addDate(raw string) {
-	d := &c.report.Dates
-	if raw == "" {
-		d.Missing++
-		return
-	}
+// parseRecordDate accepts a calendar date or RFC 3339 timestamp and returns the
+// date as written, without adjusting for timezone.
+func parseRecordDate(raw string) (string, bool) {
 	stamp, err := time.Parse(time.DateOnly, raw)
 	if err != nil {
 		stamp, err = time.Parse(time.RFC3339, raw)
 	}
 	if err != nil || stamp.Year() == 0 {
-		d.Invalid++
-		return
+		return "", false
 	}
-	// Report the calendar date as written, without adjusting for timezone.
-	day := stamp.Format(time.DateOnly)
+	return stamp.Format(time.DateOnly), true
+}
+
+func (c *counter) addDate(raw string) string {
+	d := &c.report.Dates
+	if raw == "" {
+		d.Missing++
+		return ""
+	}
+	day, ok := parseRecordDate(raw)
+	if !ok {
+		d.Invalid++
+		return ""
+	}
 	c.months[day[:7]]++
 	if d.First == "" || day < d.First {
 		d.First = day
@@ -169,6 +194,7 @@ func (c *counter) addDate(raw string) {
 		d.Last = day
 	}
 	d.Valid++
+	return day
 }
 
 func first(seen map[[32]byte]struct{}, key [32]byte) bool {
@@ -219,7 +245,7 @@ func (c *counter) add(name, kind, value, day string) {
 	}
 	r.Accepted++
 	c.types[bucket]++
-	c.addDate(day)
+	normalizedDay := c.addDate(day)
 	if name == c.root {
 		(*r.ApexRows)++
 	}
@@ -236,7 +262,11 @@ func (c *counter) add(name, kind, value, day string) {
 	// NUL is excluded from all four fields. Dates distinguish observations
 	// of the same record on different days, even across input tables.
 	key := sha256.Sum256([]byte(name + "\x00" + kind + "\x00" + value + "\x00" + day))
-	if !first(c.records, key) {
+	if first(c.records, key) {
+		if c.onRecord != nil {
+			c.onRecord(name, kind, value, normalizedDay)
+		}
+	} else {
 		r.Repeated++
 	}
 }

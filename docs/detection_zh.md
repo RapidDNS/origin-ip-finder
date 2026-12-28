@@ -94,4 +94,4 @@ v0.1.0 已有：官方 CIDR 匹配、scope 区分、固定 IP 的 Host/SNI 请�
 
 `corroborated_proxy` 表示官方入口范围与同厂商响应头相互印证；`known_proxy_network` 只确认网段归属；`probable_proxy` 是响应头组合线索；`proxy_hint` 是较弱线索。这些状态都不证明站点已启用 WAF。普通 `Server: nginx`、`Via`、`X-Cache` 不会单独确定厂商。
 
-控制台逐次打印连接 IP、状态码、正文长度和 SHA256、TLS 验证结果、选定响应头及差异。请求 ID 与缓存状态等变化单独标注。JSON 报告使用 schema 2，逐事件日志默认为 `logs/scan-*.jsonl`。日志不保存 Cookie、Authorization 或响应正文；请求 URL 会保留，请不要在 `--path` 中放密钥。详细规则与官方来源见 [英文输出文档](output.md)。
+控制台逐次打印连接 IP、状态码、正文长度和 SHA256、TLS 验证结果、选定响应头及差异。请求 ID 与缓存状态等变化单独标注。JSON 报告使用 schema 3（含 `history.source`，导出模式下另含 `export_stats`），逐事件日志默认为 `logs/scan-*.jsonl`。日志不保存 Cookie、Authorization 或响应正文；请求 URL 会保留，请不要在 `--path` 中放密钥。详细规则与官方来源见 [英文输出文档](output.md)。

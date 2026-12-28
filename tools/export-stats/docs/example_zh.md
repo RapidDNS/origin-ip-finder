@@ -2,7 +2,7 @@
 
 [English](example.md) · [返回使用说明](../README_zh.md)
 
-截图来自 [export-stats v0.1.0 的 Windows x64 历史版本](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0)。当时我在 Windows Terminal 的命令提示符里跑了[自带的 CSV 文件](../../../internal/exportstats/testdata/example.csv)。[当前的内部包](../../../internal/exportstats/README_zh.md)没有独立命令行入口。
+截图来自 [export-stats v0.1.0 的 Windows x64 历史版本](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0)。当时我在 Windows Terminal 的命令提示符里跑了[自带的 CSV 文件](../../../internal/exportstats/testdata/example.csv)。[当前的内部包](../../../internal/exportstats/README_zh.md)不再有独立程序，主程序现在提供 `origin-ip-finder export-stats` 子命令，输出同样的统计摘要后会默认继续探测导出文件中的主机名。
 
 ```bat
 export-stats.exe --version

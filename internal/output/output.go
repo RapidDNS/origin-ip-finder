@@ -11,16 +11,18 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/RapidDNS/origin-ip-finder/internal/exportstats"
 	"github.com/RapidDNS/origin-ip-finder/internal/netclass"
 	"github.com/RapidDNS/origin-ip-finder/internal/scan"
 )
 
 type Report struct {
-	SchemaVersion int               `json:"schema_version"`
-	ToolVersion   string            `json:"tool_version"`
-	GeneratedAt   string            `json:"generated_at"`
-	Networks      netclass.Metadata `json:"network_database"`
-	Results       []scan.Result     `json:"results"`
+	SchemaVersion int                 `json:"schema_version"`
+	ToolVersion   string              `json:"tool_version"`
+	GeneratedAt   string              `json:"generated_at"`
+	Networks      netclass.Metadata   `json:"network_database"`
+	ExportStats   *exportstats.Report `json:"export_stats,omitempty"`
+	Results       []scan.Result       `json:"results"`
 }
 
 func JSON(w io.Writer, report Report) error {

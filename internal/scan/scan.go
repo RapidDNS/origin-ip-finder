@@ -37,6 +37,7 @@ type HistorySummary struct {
 	Complete         bool   `json:"complete"`
 	Limited          bool   `json:"limited"`
 	TimestampMeaning string `json:"timestamp_meaning"`
+	Source           string `json:"source,omitempty"`
 }
 
 type Baseline struct {
@@ -170,12 +171,17 @@ func (s *Scanner) Scan(ctx context.Context, hostname string) (out Result) {
 	if historyErr != nil {
 		out.Errors = append(out.Errors, "history: "+historyErr.Error())
 	}
-	out.History = HistorySummary{Records: len(history.Records), Pages: history.Pages, Complete: history.Complete, Limited: history.Limited, TimestampMeaning: history.TimestampMeaning}
+	out.History = HistorySummary{Records: len(history.Records), Pages: history.Pages, Complete: history.Complete, Limited: history.Limited, TimestampMeaning: history.TimestampMeaning, Source: history.Source}
 	s.emit(Event{Kind: "history", Hostname: hostname, Message: fmt.Sprintf("%d records, %d pages, complete=%t, limited=%t", len(history.Records), history.Pages, history.Complete, history.Limited), History: &out.History})
 	if history.Limited || !history.Complete {
 		out.Warnings = append(out.Warnings, "history_incomplete: API plan limits, page limits or request errors may hide additional addresses")
+	} else if history.Source == rapiddns.SourceExport {
+		out.Warnings = append(out.Warnings, "export_history: addresses come only from the supplied local exports and may be incomplete")
 	}
 	if len(history.Records) == 0 {
+		if history.Source == rapiddns.SourceExport {
+			out.Warnings = append(out.Warnings, "no_export_records: the supplied exports contain no accepted A/AAAA records for this hostname")
+		}
 		return
 	}
 	resolveTimeout := s.Options.Probe.Timeout

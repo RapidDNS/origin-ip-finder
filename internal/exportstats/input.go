@@ -170,10 +170,7 @@ func (c *counter) readFile(path string, remaining *int64) error {
 	return nil
 }
 
-// Analyze counts records across one or more local CSV files and ZIP archives.
-// An empty root applies no domain filter. A nonempty root limits the scope to that
-// name and its descendants. A read error discards the entire batch.
-func Analyze(paths []string, root string) (Report, error) {
+func readAll(paths []string, root string, onRecord func(name, kind, value, day string)) (Report, error) {
 	if len(paths) == 0 {
 		return Report{}, errors.New("expected at least one local CSV or ZIP file")
 	}
@@ -181,6 +178,7 @@ func Analyze(paths []string, root string) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
+	c.onRecord = onRecord
 	remaining := int64(maxTotalBytes)
 	for i, path := range paths {
 		if err := c.readFile(path, &remaining); err != nil {
@@ -188,4 +186,11 @@ func Analyze(paths []string, root string) (Report, error) {
 		}
 	}
 	return c.finish(), nil
+}
+
+// Analyze counts records across one or more local CSV files and ZIP archives.
+// An empty root applies no domain filter. A nonempty root limits the scope to that
+// name and its descendants. A read error discards the entire batch.
+func Analyze(paths []string, root string) (Report, error) {
+	return readAll(paths, root, nil)
 }

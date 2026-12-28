@@ -2,7 +2,7 @@
 
 [中文示例](example_zh.md) · [Back to the guide](../README.md)
 
-These screenshots show the archived [Windows x64 release of export-stats v0.1.0](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0). I ran the [bundled sample](../../../internal/exportstats/testdata/example.csv) in Windows Terminal using the Command Prompt profile. The [current package](../../../internal/exportstats/README.md) has no separate command.
+These screenshots show the archived [Windows x64 release of export-stats v0.1.0](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0). I ran the [bundled sample](../../../internal/exportstats/testdata/example.csv) in Windows Terminal using the Command Prompt profile. The [current package](../../../internal/exportstats/README.md) has no standalone binary; the main program now provides `origin-ip-finder export-stats`, which prints the same summary and then probes the exported hostnames by default.
 
 ```bat
 export-stats.exe --version

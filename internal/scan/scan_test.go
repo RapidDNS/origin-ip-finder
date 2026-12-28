@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RapidDNS/origin-ip-finder/internal/exporthistory"
+	"github.com/RapidDNS/origin-ip-finder/internal/exportstats"
 	"github.com/RapidDNS/origin-ip-finder/internal/netclass"
 	"github.com/RapidDNS/origin-ip-finder/internal/probe"
 	"github.com/RapidDNS/origin-ip-finder/internal/rapiddns"
@@ -388,6 +390,34 @@ func TestCancellationStopsRemainingCandidates(t *testing.T) {
 		if c.OriginCandidate {
 			t.Fatalf("cancelled candidate promoted: %+v", c)
 		}
+	}
+}
+
+func TestExportHistorySourceMetadataDatesAndWarnings(t *testing.T) {
+	scanner := newFixtureScanner(t, nil)
+	scanner.API = exporthistory.New(map[string][]exportstats.Record{
+		"api.example.com": {{Address: "8.0.0.4", Date: "2026-09-01"}},
+	})
+	result := scanner.Scan(context.Background(), "api.example.com")
+	if len(result.Errors) != 0 || result.History.Source != rapiddns.SourceExport || result.History.Pages != 0 ||
+		result.History.Records != 1 || result.History.UniqueIPs != 1 || result.History.TestedIPs != 1 ||
+		!result.History.Complete || result.History.Limited || !hasWarning(result.Warnings, "export_history") {
+		t.Fatalf("export history metadata lost: %+v", result)
+	}
+	if len(result.Candidates) != 1 || result.Candidates[0].IP != "8.0.0.4" || !result.Candidates[0].OriginCandidate {
+		t.Fatalf("export address was not probed: %+v", result.Candidates)
+	}
+	if dates := result.Candidates[0].RecordedDates; len(dates) != 1 || dates[0] != "2026-09-01" {
+		t.Fatalf("export record date lost: %v", dates)
+	}
+	scanner.Resolve = func(context.Context, string) ([]netip.Addr, error) {
+		t.Error("host absent from the export triggered DNS")
+		return nil, nil
+	}
+	missing := scanner.Scan(context.Background(), "missing.example.com")
+	if len(missing.Candidates) != 0 || missing.History.Source != rapiddns.SourceExport ||
+		!hasWarning(missing.Warnings, "no_export_records") || !hasWarning(missing.Warnings, "export_history") {
+		t.Fatalf("absent export host misrepresented: %+v", missing)
 	}
 }
 

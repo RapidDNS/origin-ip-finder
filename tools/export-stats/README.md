@@ -2,7 +2,7 @@
 
 [中文说明](README_zh.md)
 
-These commands apply only to the [v0.1.0 archives](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0). Current source lives in [internal/exportstats](../../internal/exportstats/README.md). The repository no longer builds or publishes a separate `export-stats` command.
+These commands apply only to the [v0.1.0 archives](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0). Current source lives in [internal/exportstats](../../internal/exportstats/README.md). The repository no longer builds or publishes a separate `export-stats` binary; the current binary provides `origin-ip-finder export-stats`, which analyzes exports and then probes their hostnames by default, and uses export records for `origin-ip-finder scan --export`.
 
 The archived program runs offline. It reads one or more local RapidDNS CSV or ZIP exports, counts distinct records across files and reports data quality issues. It requires no API key.
 

@@ -1,6 +1,6 @@
 # export-stats v0.1.0 历史版本说明
 
-以下命令仅适用于 [v0.1.0 历史版本](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0)。当前的统计代码已移至[内部包](../../internal/exportstats/README_zh.md)，不再单独构建或发布 `export-stats`。
+以下命令仅适用于 [v0.1.0 历史版本](https://github.com/RapidDNS/origin-ip-finder/releases/tag/export-stats-v0.1.0)。当前的统计代码已移至[内部包](../../internal/exportstats/README_zh.md)，不再单独构建或发布 `export-stats` 程序；当前主程序提供 `origin-ip-finder export-stats`（统计后默认探测导出文件中的主机名），并在 `origin-ip-finder scan --export` 中使用导出记录。
 
 历史版本读取一份或多份 RapidDNS 导出的本地 CSV、ZIP 文件，合并统计、跨文件去重，列出数据异常的原因，无需 API key。
 

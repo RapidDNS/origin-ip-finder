@@ -20,6 +20,8 @@ const (
 	DefaultBaseURL   = "https://rapiddns.io"
 	maxResponseBytes = 1 << 20
 	maxRetryDelay    = 5 * time.Minute
+	SourceAPI        = "rapiddns_api"
+	SourceExport     = "local_export"
 )
 
 // Options configures one shared, concurrency-safe client. Zero Timeout and
@@ -53,6 +55,7 @@ type History struct {
 	Complete         bool     `json:"complete"`
 	Pages            int      `json:"pages"`
 	TimestampMeaning string   `json:"timestamp_meaning"`
+	Source           string   `json:"source,omitempty"`
 }
 
 // APIError is an unsuccessful API response. Message never contains the API key.
@@ -139,7 +142,7 @@ func NewClient(options Options) (*Client, error) {
 // Hostnames must be ASCII; use an IDNA A-label for an internationalized name.
 func (c *Client) History(ctx context.Context, hostname string) (History, error) {
 	hostname, err := normalizeHostname(hostname)
-	history := History{Hostname: hostname, Records: make([]Record, 0)}
+	history := History{Hostname: hostname, Records: make([]Record, 0), Source: SourceAPI}
 	if err != nil {
 		return history, err
 	}
